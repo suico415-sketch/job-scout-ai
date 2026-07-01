@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>案件スカウトAI — 高単価案件を自動収集＆スコアリング</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+:root {
+  --primary: #2563eb;
+  --primary-dark: #1e3a8a;
+  --accent: #06b6d4;
+  --accent2: #f59e0b;
+  --gray: #f1f5f9;
+  --text: #0f172a;
+  --muted: #64748b;
+}
+body {
+  font-family: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', sans-serif;
+  color: var(--text);
+  line-height: 1.6;
+  overflow-x: hidden;
+}
+
+.hero {
+  background: linear-gradient(135deg, #0b1120 0%, #1e3a8a 55%, #0e7490 100%);
+  color: white;
+  text-align: center;
+  padding: 70px 20px 90px;
+  position: relative;
+  overflow: hidden;
+}
+.hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 20% 20%, rgba(6,182,212,0.35) 0%, transparent 55%),
+              radial-gradient(ellipse at 85% 15%, rgba(37,99,235,0.4) 0%, transparent 50%),
+              radial-gradient(ellipse at 60% 90%, rgba(245,158,11,0.15) 0%, transparent 40%);
+}
+.grid-lines {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255,255,255,0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,0.04) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+.hero-badge {
+  display: inline-block;
+  background: rgba(6,182,212,0.15);
+  border: 1px solid rgba(6,182,212,0.5);
+  color: #67e8f9;
+  padding: 6px 20px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  margin-bottom: 24px;
+  position: relative;
+}
+.hero h1 {
+  font-size: clamp(28px, 6vw, 54px);
+  font-weight: 900;
+  line-height: 1.3;
+  margin-bottom: 20px;
+  position: relative;
+}
+.hero h1 .em { color: var(--accent2); }
+.hero h1 .em2 { color: #67e8f9; }
+.hero p {
+  font-size: 17px;
+  color: rgba(255,255,255,0.82);
+  max-width: 560px;
+  margin: 0 auto 32px;
+  position: relative;
+}
+.price-row {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 32px;
+  position: relative;
+  flex-wrap: wrap;
+}
+.price-tag {
+  background: linear-gradient(135deg, var(--accent2), #d97706);
+  color: white;
+  font-size: 22px;
+  font-weight: 900;
+  padding: 8px 28px;
+  border-radius: 50px;
+}
+.price-note { color: rgba(255,255,255,0.65); font-size: 14px; }
+.cta-btn {
+  display: inline-block;
+  background: linear-gradient(135deg, var(--accent), #0891b2);
+  color: white;
+  font-size: 18px;
+  font-weight: 700;
+  padding: 18px 52px;
+  border-radius: 50px;
+  text-decoration: none;
+  box-shadow: 0 8px 32px rgba(6,182,212,0.4);
+  transition: transform 0.2s, box-shadow 0.2s;
+  position: relative;
+}
+.cta-btn:hover { transform: translateY(-3px); box-shadow: 0 12px 40px rgba(6,182,212,0.5); }
+
+.section { padding: 72px 20px; }
+.container { max-width: 920px; margin: 0 auto; }
+.section-title {
+  text-align: center;
+  font-size: clamp(22px, 3vw, 34px);
+  font-weight: 800;
+  margin-bottom: 48px;
+  line-height: 1.3;
+}
+.section-title span { color: var(--primary); }
+.section-title .em { color: var(--accent2); }
+
+/* Pain points */
+.pain-section { background: var(--gray); }
+.pain-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 20px;
+}
+.pain-card {
+  background: white;
+  border-radius: 18px;
+  padding: 28px 24px;
+  box-shadow: 0 2px 16px rgba(15,23,42,0.06);
+  border-left: 4px solid var(--accent2);
+}
+.pain-icon { font-size: 30px; margin-bottom: 12px; }
+.pain-text { font-size: 15px; color: var(--muted); font-weight: 600; line-height: 1.7; }
+
+/* Features */
+.features { background: white; }
+.features-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 20px;
+}
+.feature-card {
+  background: var(--gray);
+  border-radius: 20px;
+  padding: 28px 24px;
+  border-top: 3px solid var(--primary);
+}
+.feature-icon { font-size: 36px; margin-bottom: 14px; }
+.feature-title { font-size: 17px; font-weight: 700; margin-bottom: 10px; color: var(--primary-dark); }
+.feature-desc { font-size: 14px; color: var(--muted); line-height: 1.6; }
+
+/* Flow demo */
+.demo-section {
+  background: linear-gradient(135deg, #0b1120, #1e3a8a);
+  color: white;
+  padding: 72px 20px;
+}
+.demo-section .section-title { color: white; }
+.demo-section .section-title span { color: var(--accent2); }
+.flow-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 20px;
+  counter-reset: flow;
+}
+.flow-card {
+  background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(103,232,249,0.25);
+  border-radius: 16px;
+  padding: 24px 20px;
+  position: relative;
+}
+.flow-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px; height: 32px;
+  background: var(--accent);
+  color: #0b1120;
+  border-radius: 50%;
+  font-weight: 900;
+  font-size: 15px;
+  margin-bottom: 12px;
+}
+.flow-title { font-weight: 700; font-size: 15px; margin-bottom: 8px; }
+.flow-desc { font-size: 13px; color: rgba(255,255,255,0.7); line-height: 1.6; }
+
+/* Pricing */
+.pricing-section { background: var(--gray); }
+.price-card {
+  max-width: 420px;
+  margin: 0 auto;
+  background: white;
+  border-radius: 24px;
+  padding: 40px 32px;
+  text-align: center;
+  box-shadow: 0 8px 32px rgba(15,23,42,0.1);
+  border: 2px solid var(--primary);
+}
+.price-card .plan-name { font-size: 14px; font-weight: 700; color: var(--accent2); letter-spacing: 0.1em; margin-bottom: 12px; }
+.price-card .plan-price { font-size: 48px; font-weight: 900; color: var(--primary-dark); }
+.price-card .plan-price span { font-size: 18px; font-weight: 500; color: var(--muted); }
+.price-card .plan-sub { font-size: 13px; color: var(--muted); margin-bottom: 24px; }
+.plan-list { list-style: none; text-align: left; margin-bottom: 28px; }
+.plan-list li { padding: 8px 0; font-size: 14px; color: var(--text); border-bottom: 1px solid var(--gray); }
+.plan-list li::before { content: '✓ '; color: var(--accent); font-weight: 900; }
+
+/* CTA */
+.cta-section { background: white; padding: 72px 20px; text-align: center; }
+.cta-box {
+  background: linear-gradient(135deg, #0b1120, #1e3a8a, #0e7490);
+  border-radius: 28px;
+  padding: 56px 32px;
+  max-width: 600px;
+  margin: 0 auto;
+  color: white;
+  position: relative;
+  overflow: hidden;
+}
+.cta-box::before {
+  content: '🎯';
+  position: absolute;
+  font-size: 120px;
+  opacity: 0.08;
+  top: -20px;
+  right: -20px;
+}
+.cta-box h2 { font-size: 28px; font-weight: 800; margin-bottom: 12px; }
+.cta-box p { color: rgba(255,255,255,0.8); margin-bottom: 28px; font-size: 16px; }
+.mail-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: linear-gradient(135deg, var(--accent2), #d97706);
+  color: white;
+  font-size: 18px;
+  font-weight: 700;
+  padding: 18px 52px;
+  border-radius: 50px;
+  text-decoration: none;
+  box-shadow: 0 8px 32px rgba(245,158,11,0.4);
+  transition: transform 0.2s;
+}
+.mail-btn:hover { transform: translateY(-3px); }
+.guarantee { margin-top: 16px; font-size: 13px; color: rgba(255,255,255,0.55); }
+
+footer {
+  background: #0b1120;
+  color: rgba(255,255,255,0.4);
+  text-align: center;
+  padding: 32px 20px;
+  font-size: 13px;
+}
+</style>
+</head>
+<body>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="grid-lines"></div>
+  <div style="position:relative">
+    <div class="hero-badge">🎯 AIが高単価案件だけを毎日抽出</div>
+    <h1>クラウドワークス×ランサーズを<br>横断監視。<span class="em">高単価案件</span>を<br><span class="em2">AIスコアリング</span>で先取り</h1>
+    <p>条件に合う優良案件を自動収集し、単価・納期・クライアント評価からAIが100点満点でスコア化。埋もれた高単価案件を見逃しません。</p>
+    <div class="price-row">
+      <span class="price-tag">¥2,980/月〜</span>
+      <span class="price-note">7日間無料トライアル</span>
+    </div>
+    <a href="mailto:suico415@gmail.com?subject=案件スカウトAIについて" class="cta-btn">🎯 先行登録・お問い合わせはこちら →</a>
+  </div>
+</section>
+
+<!-- PAIN POINTS -->
+<section class="section pain-section">
+  <div class="container">
+    <h2 class="section-title">こんな<span class="em">お悩み</span>ありませんか？</h2>
+    <div class="pain-grid">
+      <div class="pain-card">
+        <div class="pain-icon">😫</div>
+        <div class="pain-text">毎日何十件もの新着案件を手作業でチェックするのに時間がかかる</div>
+      </div>
+      <div class="pain-card">
+        <div class="pain-icon">📉</div>
+        <div class="pain-text">低単価案件に埋もれて、条件の良い優良案件を見逃してしまう</div>
+      </div>
+      <div class="pain-card">
+        <div class="pain-icon">❓</div>
+        <div class="pain-text">どのクライアントが信頼できるか、応募前に判断がつかない</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FEATURES -->
+<section class="section features">
+  <div class="container">
+    <h2 class="section-title">案件スカウトAIの<span>できること</span></h2>
+    <div class="features-grid">
+      <div class="feature-card">
+        <div class="feature-icon">🔍</div>
+        <div class="feature-title">複数サイト横断収集</div>
+        <div class="feature-desc">クラウドワークス・ランサーズなど主要クラウドソーシングサイトを自動巡回し、新着案件を一括収集。</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🧠</div>
+        <div class="feature-title">AIスコアリング</div>
+        <div class="feature-desc">単価・納期・応募数・クライアント評価をもとにAIが案件を100点満点でスコア化し、狙い目を可視化。</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🔔</div>
+        <div class="feature-title">リアルタイム通知</div>
+        <div class="feature-desc">条件に合う高スコア案件が出現したら即座に通知。競合より先に応募できます。</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">⚙️</div>
+        <div class="feature-title">条件カスタム設定</div>
+        <div class="feature-desc">得意分野・希望単価・除外キーワードを自由に設定し、自分専用のフィルターを構築。</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">📊</div>
+        <div class="feature-title">実績ダッシュボード</div>
+        <div class="feature-desc">応募履歴・成約率・獲得単価の推移をグラフで可視化し、営業戦略の改善に活用。</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FLOW -->
+<section class="demo-section">
+  <div class="container">
+    <h2 class="section-title">使い方は<span>3ステップ</span></h2>
+    <div class="flow-grid">
+      <div class="flow-card">
+        <div class="flow-num">1</div>
+        <div class="flow-title">条件を設定</div>
+        <div class="flow-desc">得意分野・希望単価・稼働可能時間を登録するだけ</div>
+      </div>
+      <div class="flow-card">
+        <div class="flow-num">2</div>
+        <div class="flow-title">AIが自動収集</div>
+        <div class="flow-desc">複数サイトを巡回しスコア順に案件をリスト化</div>
+      </div>
+      <div class="flow-card">
+        <div class="flow-num">3</div>
+        <div class="flow-title">通知を受けて応募</div>
+        <div class="flow-desc">高スコア案件が出たら通知。すぐに応募して機会損失を防止</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PRICING -->
+<section class="section pricing-section">
+  <div class="container">
+    <h2 class="section-title">シンプルな<span class="em">料金プラン</span></h2>
+    <div class="price-card">
+      <div class="plan-name">スタンダードプラン</div>
+      <div class="plan-price">¥2,980<span>/月</span></div>
+      <div class="plan-sub">7日間無料トライアル付き</div>
+      <ul class="plan-list">
+        <li>複数サイト横断収集</li>
+        <li>AIスコアリング無制限</li>
+        <li>リアルタイム通知</li>
+        <li>実績ダッシュボード</li>
+        <li>いつでも解約OK</li>
+      </ul>
+      <a href="mailto:suico415@gmail.com?subject=案件スカウトAIについて" class="cta-btn" style="display:block;padding:16px;font-size:16px;">先行登録する</a>
+    </div>
+  </div>
+</section>
+
+<!-- CTA -->
+<section class="cta-section">
+  <div class="cta-box">
+    <h2>高単価案件を<br>取りこぼさない</h2>
+    <p>先行登録者には正式リリース時に特典をご案内予定</p>
+    <a href="mailto:suico415@gmail.com?subject=案件スカウトAIについて" class="mail-btn">
+      ✉️ 先行登録・お問い合わせはこちら
+    </a>
+    <p class="guarantee">🔒 現在準備中。ご登録いただいた方へ優先案内いたします</p>
+  </div>
+</section>
+
+<footer>
+  <p>© 2026 案件スカウトAI — AIパワード案件自動収集＆スコアリングツール</p>
+</footer>
+
+</body>
+</html>
